@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sổ Nợ Mẹ">
+<link rel="apple-touch-icon" href="https://img.icons8.com/color/480/general-ledger.png">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sổ Nợ</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; padding: 15px; margin: 0; color: #333; }
+        .card { background: #fff; padding: 20px; border-radius: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); max-width: 500px; margin: auto; }
+        
+        /* Banner Thông Tin */
+        .banner { 
+            background: linear-gradient(135deg, #6c5ce7, #a29bfe); 
+            color: #fff; padding: 25px 20px; border-radius: 18px; 
+            text-align: center; margin-bottom: 20px; display: none;
+            box-shadow: 0 10px 20px rgba(108, 92, 231, 0.2);
+        }
+        .amount-val { font-size: 32px; font-weight: 800; margin: 10px 0; text-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .btn-tool { flex: 1; padding: 12px; border: none; border-radius: 12px; font-weight: 600; background: rgba(255,255,255,0.25); color: white; margin: 0 4px; font-size: 14px; backdrop-filter: blur(5px); }
+
+        input { width: 100%; padding: 15px; margin: 10px 0; border-radius: 12px; border: 1px solid #ddd; box-sizing: border-box; font-size: 16px; background: #f9f9f9; transition: 0.3s; }
+        input:focus { background: #fff; border-color: #6c5ce7; outline: none; }
+
+        .btn-main { width: 100%; padding: 15px; background: #2d3436; color: white; border: none; border-radius: 12px; font-weight: bold; font-size: 16px; cursor: pointer; margin-top: 10px; }
+        
+        /* Lịch sử (Hiện ngay lập tức) */
+        #history-box { margin-top: 15px; display: none; background: #fff; border: 1px solid #eee; border-radius: 15px; padding: 0; max-height: 300px; overflow-y: auto; }
+        .h-item { display: flex; justify-content: space-between; padding: 15px; border-bottom: 1px solid #f0f0f0; font-size: 14px; }
+        .h-item:last-child { border: none; }
+        
+        /* Gợi ý tiền & Nhập liệu */
+        .suggestions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 15px; }
+        .sug-btn { padding: 8px 15px; background: #dfe6e9; border: none; border-radius: 20px; font-size: 13px; color: #2d3436; }
+        #input-area { display: none; margin-top: 20px; border-top: 2px dashed #eee; padding-top: 20px; }
+        #final-btn { width: 100%; padding: 15px; color: white; border: none; border-radius: 12px; font-weight: bold; font-size: 16px; margin-top: 10px;}
+
+        /* --- PHẦN MỚI: Giao diện Banner Thông báo --- */
+        #custom-modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5); z-index: 9999;
+            align-items: center; justify-content: center;
+            backdrop-filter: blur(2px);
+        }
+        .modal-box {
+            background: white; width: 85%; max-width: 380px;
+            border-radius: 20px; padding: 25px; text-align: center;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+            animation: zoomIn 0.3s ease;
+        }
+        @keyframes zoomIn { from {transform: scale(0.9); opacity: 0;} to {transform: scale(1); opacity: 1;} }
+
+        .modal-icon { font-size: 40px; margin-bottom: 15px; display: block; }
+        .modal-title { font-size: 18px; font-weight: bold; margin-bottom: 10px; color: #2d3436; }
+        .modal-desc { font-size: 15px; color: #636e72; margin-bottom: 25px; line-height: 1.5; }
+
+        .modal-actions { display: flex; gap: 10px; }
+        .btn-md { flex: 1; padding: 12px; border-radius: 12px; border: none; font-weight: bold; font-size: 14px; cursor: pointer; }
+        .btn-md-cancel { background: #dfe6e9; color: #636e72; }
+        .btn-md-ok { background: #6c5ce7; color: white; }
+        .btn-md-danger { background: #ff7675; color: white; }
+/* CSS cho nút Home/Đóng */
+.banner { position: relative; } /* Quan trọng để nút bám theo banner */
+.btn-close-card {
+    position: absolute; top: 10px; right: 10px;
+    background: rgba(0,0,0,0.2); color: white;
+    border: none; width: 32px; height: 32px; border-radius: 50%;
+    font-weight: bold; font-size: 16px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    z-index: 10;
+}
+.btn-close-card:active { background: rgba(0,0,0,0.4); }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <div id="customer-banner" class="banner">
+<button class="btn-close-card" onclick="goHome()">✕</button>
+        <h3 id="b-name" style="margin:0; opacity:0.9">...</h3>
+        <small style="display:block; margin-top:5px; opacity:0.8">Số nợ hiện tại:</small>
+        <div id="b-amount" class="amount-val">...</div>
+        <div style="display: flex; margin-top: 15px;">
+            <button class="btn-tool" onclick="toggleHistory()">Lịch sử</button>
+            <button class="btn-tool" onclick="openInput('Nợ mới')">Ghi Nợ (+)</button>
+            <button class="btn-tool" onclick="openInput('Trả nợ')">Trả Tiền (-)</button>
+        </div>
+    </div>
+
+    <div id="search-section">
+        <h2 style="text-align:center; color:#2d3436; margin-top:0;">Sổ Nợ</h2>
+        <input type="text" id="c-name" placeholder="Nhập tên khách..." list="c-list">
+        <datalist id="c-list"></datalist>
+        <button class="btn-main" id="btn-search" onclick="doSearch()">TRA CỨU NGAY</button>
+        <p id="msg" style="text-align:center; color:#b2bec3; font-size:13px; margin-top:10px;">Đang tải danh sách tên...</p>
+    </div>
+
+    <div id="history-box"></div>
+
+    <div id="input-area">
+        <strong id="act-title" style="display:block; margin-bottom:10px;">Nhập số tiền:</strong>
+        <input type="tel" id="inp-money" placeholder="0 VNĐ" oninput="formatMoney(this)">
+        <div id="sug-area"></div>
+        <input type="text" id="inp-note" placeholder="Ghi chú...">
+        <button id="final-btn" onclick="submitData()">LƯU LẠI</button>
+        <button onclick="location.reload()" style="width:100%; padding:15px; background:none; border:none; color:#636e72; cursor:pointer;">Quay lại</button>
+    </div>
+</div>
+
+<div id="custom-modal">
+    <div class="modal-box">
+        <span id="m-icon" class="modal-icon">🔔</span>
+        <div id="m-title" class="modal-title">Thông báo</div>
+        <div id="m-desc" class="modal-desc">...</div>
+        <div class="modal-actions" id="m-actions"></div>
+    </div>
+</div>
+
+<script>
+    // Link của bạn đã được điền sẵn
+    const API_URL = "https://script.google.com/macros/s/AKfycby2G7YY6Bit4rTHDmuycrxAzJhAi6ww3jAAokwfp4OjUEbD8i_FV7jV-rJC_kMtTtx1kA/exec"; 
+
+    // --- HÀM XỬ LÝ POPUP MỚI ---
+    function showModal(type, title, msg, callback) {
+        const modal = document.getElementById('custom-modal');
+        document.getElementById('m-title').innerText = title;
+        document.getElementById('m-desc').innerText = msg;
+        document.getElementById('m-icon').innerText = type === 'confirm' ? '⚠️' : '✅';
+        
+        const acts = document.getElementById('m-actions');
+        acts.innerHTML = ""; // Xóa nút cũ
+
+        if (type === 'confirm') {
+            // Tạo nút Hủy
+            let b1 = document.createElement('button');
+            b1.className = 'btn-md btn-md-cancel';
+            b1.innerText = 'Để sau';
+            b1.onclick = () => { modal.style.display = 'none'; callback(false); };
+            
+            // Tạo nút Xóa
+            let b2 = document.createElement('button');
+            b2.className = 'btn-md btn-md-danger';
+            b2.innerText = 'Xác nhận XÓA';
+            b2.onclick = () => { modal.style.display = 'none'; callback(true); };
+            
+            acts.append(b1, b2);
+        } else {
+            // Tạo nút Đóng (cho thông báo thường)
+            let b1 = document.createElement('button');
+            b1.className = 'btn-md btn-md-ok';
+            b1.innerText = 'Đóng';
+            b1.onclick = () => { modal.style.display = 'none'; if(callback) callback(); };
+            acts.append(b1);
+        }
+        modal.style.display = 'flex';
+    }
+
+    // Biến lưu trữ tạm thời (Cache)
+    let DATA_CACHE = { history: [] }; 
+    let onDataReceived = null;
+
+    // 1. Tự động tải danh sách tên khi mở web
+    window.onload = function() {
+        requestGoogle("?action=get_list_names").then(names => {
+            const list = document.getElementById('c-list');
+            names.forEach(n => {
+                let opt = document.createElement('option');
+                opt.value = n;
+                list.appendChild(opt);
+            });
+            document.getElementById('msg').innerText = "Đã sẵn sàng!";
+        });
+    };
+
+    // Hàm gọi Google Script (JSONP)
+    function requestGoogle(params) {
+        return new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            const cbName = "cb_" + new Date().getTime();
+            window[cbName] = (data) => {
+                delete window[cbName];
+                document.body.removeChild(script);
+                resolve(data);
+            };
+            script.src = API_URL + params + "&callback=" + cbName;
+            script.onerror = () => reject("Lỗi kết nối!");
+            document.body.appendChild(script);
+        });
+    }
+
+    function speak(text) {
+    // 1. Ngắt lời cũ (để không bị nói chồng lên nhau)
+    window.speechSynthesis.cancel();
+
+    let msg = new SpeechSynthesisUtterance(text);
+    
+    // 2. Lấy danh sách giọng đọc trong máy
+    let voices = window.speechSynthesis.getVoices();
+    
+    // 3. Ưu tiên tìm giọng có chữ "Nam" hoặc "Google" (Thường nghe hay hơn mặc định)
+    // Lưu ý: Nếu iPhone không có giọng Nam tiếng Việt, nó sẽ dùng giọng mặc định.
+    let bestVoice = voices.find(v => v.lang.includes('vi') && (v.name.includes('Nam') || v.name.includes('Google')));
+    
+    if (bestVoice) {
+        msg.voice = bestVoice;
+    }
+
+    msg.lang = 'vi-VN';
+    msg.rate = 1.0; // Tốc độ nói
+    window.speechSynthesis.speak(msg);
+}
+
+    // TRA CỨU "GỘP"
+    async function doSearch() {
+    // --- THÊM DÒNG NÀY ĐẦU TIÊN (Mẹo mở khóa loa) ---
+    window.speechSynthesis.speak(new SpeechSynthesisUtterance('')); 
+    // -----------------------------------------------
+
+    const name = document.getElementById('c-name').value.trim();
+    if (!name) return;
+    
+    const btn = document.getElementById('btn-search');
+    btn.innerText = "ĐANG TẢI...";
+    btn.disabled = true;
+
+    try {
+        // Lúc này lệnh await chạy mất vài giây, nhưng loa đã được mở ở dòng trên rồi
+        const data = await requestGoogle("?action=search_full&name=" + encodeURIComponent(name));
+        
+        document.getElementById('search-section').style.display = "none";
+        document.getElementById('customer-banner').style.display = "block";
+        
+        document.getElementById('b-name').innerText = name.toUpperCase();
+        
+        if (data.found) {
+            document.getElementById('b-amount').innerText = Number(data.balance).toLocaleString('vi-VN') + " VNĐ";
+            // Giờ thì lệnh này sẽ chạy ngon lành
+            speak("Khách hàng " + name + ", nợ " + data.balance + " đồng");
+        } else {
+            document.getElementById('b-amount').innerText = "0 VNĐ (Mới)";
+            speak("Khách hàng mới");
+        }
+
+        DATA_CACHE.history = data.history || [];
+
+    } catch (e) {
+        alert("Lỗi: " + e);
+        location.reload();
+    }
+}
+
+    // Hiển thị lịch sử (Đã thêm Năm và In đậm)
+    function toggleHistory() {
+        const box = document.getElementById('history-box');
+        
+        if (box.style.display === "block") {
+            box.style.display = "none";
+            return;
+        }
+
+        box.style.display = "block";
+        box.innerHTML = "";
+
+        if (DATA_CACHE.history.length === 0) {
+            box.innerHTML = "<p style='text-align:center; padding:10px; color:#999'>Chưa có lịch sử.</p>";
+            return;
+        }
+
+        DATA_CACHE.history.forEach(item => {
+            let d = new Date(item.date);
+            // Thêm năm vào ngày tháng
+            let dateStr = d.getDate() + "/" + (d.getMonth() + 1) + "/" + d.getFullYear(); 
+            let color = item.amount < 0 ? '#00b894' : '#ff7675';
+            
+            box.innerHTML += `
+            <div class="h-item">
+                <div>
+                    <b style="display:block; color:#2d3436; margin-bottom:2px;">${dateStr}</b>
+                    <span style="color:#636e72; font-size:13px;">${item.type}</span>
+                </div>
+                <strong style="color:${color}; font-size:16px;">
+    ${Number(item.amount).toLocaleString('vi-VN')} Đ
+</strong>
+            </div>`;
+        });
+    }
+
+    function formatMoney(el) {
+        let v = el.value.replace(/\D/g, "");
+        if (v) {
+            el.value = Number(v).toLocaleString('vi-VN') + " VNĐ";
+            const area = document.getElementById('sug-area');
+            area.innerHTML = "";
+            [1000, 10000, 100000, 500000].forEach(n => {
+                let btn = document.createElement('button');
+                btn.className = "sug-btn";
+                btn.innerText = (v * n).toLocaleString('vi-VN');
+                btn.onclick = () => el.value = (v * n).toLocaleString('vi-VN') + " VNĐ";
+                area.appendChild(btn);
+            });
+        }
+    }
+
+    let currentMode = "";
+    function openInput(mode) {
+        currentMode = mode;
+        document.getElementById('history-box').style.display = "none";
+        document.getElementById('input-area').style.display = "block";
+        
+        const btn = document.getElementById('final-btn');
+        document.getElementById('act-title').innerText = mode === 'Nợ mới' ? "GHI NỢ THÊM (+):" : "KHÁCH TRẢ TIỀN (-):";
+        btn.style.background = mode === 'Nợ mới' ? "#ff7675" : "#00b894";
+        btn.innerText = "XÁC NHẬN " + mode.toUpperCase();
+    }
+
+    // Hàm gửi dữ liệu với Popup mới
+    async function submitData() {
+        const name = document.getElementById('b-name').innerText;
+        let money = parseFloat(document.getElementById('inp-money').value.replace(/\D/g, ""));
+        const note = document.getElementById('inp-note').value;
+
+        if (!money) return showModal('alert', 'Thiếu thông tin', 'Vui lòng nhập số tiền!', null);
+
+        let currentDebt = parseFloat(document.getElementById('b-amount').innerText.replace(/\D/g, ""));
+        if (currentMode === 'Trả nợ') money = -Math.abs(money);
+
+        document.getElementById('final-btn').innerText = "Đang xử lý...";
+        
+        try {
+            // 1. Gửi lệnh Nợ/Trả bình thường
+            await fetch(API_URL, {
+                method: 'POST',
+                mode: 'no-cors',
+                body: JSON.stringify({ tenKhach: name, loai: currentMode, soTien: money, ghiChu: note })
+            });
+
+            // 2. Logic kiểm tra Reset (Nợ cũ + Tiền vừa trả <= 0)
+            if (currentMode === 'Trả nợ' && (currentDebt + money) <= 0) {
+                
+                showModal('confirm', 'Đã trả hết nợ!', 
+                    'Khách đã hết nợ. Bạn có muốn XÓA LỊCH SỬ cũ để làm mới khách hàng này không?', 
+                    async (dongY) => {
+                        if (dongY) {
+                            document.getElementById('final-btn').innerText = "Đang xóa...";
+                            await fetch(API_URL, {
+                                method: 'POST',
+                                mode: 'no-cors',
+                                body: JSON.stringify({ action: 'reset_history', tenKhach: name })
+                            });
+                            showModal('alert', 'Hoàn tất', 'Đã xóa lịch sử và reset về 0đ.', () => location.reload());
+                        } else {
+                            showModal('alert', 'Thành công', 'Đã lưu trả tiền (Giữ lại lịch sử).', () => location.reload());
+                        }
+                    }
+                );
+
+            } else {
+                speak("Đã lưu xong");
+                showModal('alert', 'Thành công', 'Giao dịch đã được lưu.', () => location.reload());
+            }
+
+        } catch (e) {
+            showModal('alert', 'Lỗi mạng', 'Không kết nối được server, thử lại sau!', () => location.reload());
+        }
+    }
+// Hàm quay về màn hình chính
+function goHome() {
+    // 1. Ẩn/Hiện giao diện như cũ
+    document.getElementById('customer-banner').style.display = "none";
+    document.getElementById('history-box').style.display = "none";
+    document.getElementById('input-area').style.display = "none";
+    document.getElementById('search-section').style.display = "block";
+    
+    // 2. Dọn dẹp ô nhập liệu
+    document.getElementById('c-name').value = "";
+    
+    // 3. QUAN TRỌNG: Mở khóa lại nút Tra Cứu (Sửa lỗi bị liệt)
+    const btn = document.getElementById('btn-search');
+    btn.innerText = "TRA CỨU NGAY"; // Trả lại tên cũ
+    btn.disabled = false;           // Cho phép bấm lại
+    
+    // 4. Xóa cache lịch sử
+    DATA_CACHE = { history: [] };
+}
+</script>
+
+</body>
+</html>
